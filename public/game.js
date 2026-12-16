@@ -31,24 +31,6 @@ const T = [
   'Đừng hỏi tại sao',
   'Em fix xong rồi',
 ];
-const FL = [
-  ['dark', 'darkMode (đang lỗi)'],
-  ['turbo', 'turboMode ⚡'],
-  ['comic', 'comicSansEverywhere'],
-  ['tests', 'skipTests'],
-  ['quantum', 'quantumMode'],
-  ['mock', 'useMockData'],
-  ['bc', 'enableBlockchain'],
-  ['rain', 'confettiOnError'],
-  ['on', 'enableSearch'],
-  ['conf', 'aiIsConfident'],
-  ['cm', 'cookieMonster'],
-  ['blur', 'pixelPerfect'],
-  ['db', 'dropProductionDB'],
-  ['n99', 'freezeLoadingAt99'],
-  ['more', 'addMoreBugs'],
-  ['shk', 'enableVibrations'],
-];
 const G = {
   turbo: ['Tốc độ x10! Lỗi cũng x10.'],
   bc: ['Đã thêm blockchain. Không ai biết để làm gì.', 'Phí gas: 0.3 ETH. Tiền của bạn.'],
@@ -76,20 +58,6 @@ const FL2 = [
   ['cm', 'cookieMonster'],
   ['shk', 'enableVibrations'],
 ];
-
-function mv(k, t, s) {
-  document.querySelectorAll('#app label').forEach((l, i) => {
-    l.style.transition = 'transform ' + s + 's ease-in ' + i * 0.07 + 's';
-    l.style.transform = t;
-  });
-  setTimeout(
-    () => {
-      S.f[k] = false;
-      if (S.page == 'admin') render();
-    },
-    s * 1000 + 1600,
-  );
-}
 
 function boom() {
   try {

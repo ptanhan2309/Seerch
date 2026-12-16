@@ -16,8 +16,16 @@
 <form onsubmit="return say(this)"><input name="t" placeholder="undefined"><button>↑</button></form></div>
 <div id="modal"></div></div>
 
-<!-- Logic game: script thường, chạy ngay sau khi HTML được dựng -->
-<script src="/game.js"></script>
+<!-- Logic game: các script thường nạp theo đúng thứ tự phụ thuộc, chạy ngay sau khi HTML được dựng -->
+<script src="/js/data.js"></script>
+<script src="/js/state.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/render.js"></script>
+<script src="/js/level1.js"></script>
+<script src="/js/level2.js"></script>
+<script src="/js/level3.js"></script>
+<script src="/js/captcha.js"></script>
+<script src="/js/chat.js"></script>
 <!-- Lớp kết nối cloud (Firebase) – được thêm dần ở các giai đoạn sau -->
 <script type="module" src="/src/main.js"></script>
 </body>

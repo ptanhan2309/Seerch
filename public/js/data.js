@@ -1,5 +1,6 @@
 /* Dữ liệu tĩnh và văn bản của game Seerch – Debug Me */
-const T = [
+
+const SEARCH_RESULTS = [
   'Vẫn chạy được mà',
   'Ít nhất là trên máy tôi',
   'Bug này là feature',
@@ -10,7 +11,7 @@ const T = [
   'Em fix xong rồi',
 ];
 
-const G = {
+const TRAP_FLAG_POPUPS = {
   turbo: ['Tốc độ x10! Lỗi cũng x10.'],
   bc: ['Đã thêm blockchain. Không ai biết để làm gì.', 'Phí gas: 0.3 ETH. Tiền của bạn.'],
   conf: ['AI tự tin 100% rằng 2+2=5.'],
@@ -20,7 +21,7 @@ const G = {
   more: ['Đã thêm 3 bug mới. Cảm ơn bạn đã tin vibe!'],
 };
 
-const FL2 = [
+const FEATURE_FLAGS = [
   ['dark', 'darkMode (đang lỗi)'],
   ['fly', 'enableAntiGravity'],
   ['fall', 'gravityMultiplier=9000'],
@@ -39,7 +40,7 @@ const FL2 = [
   ['shk', 'enableVibrations'],
 ];
 
-const ED0 = [
+const INITIAL_CONFLICT_CODE = [
   'function render(results) {',
   '<<<<<<< HEAD',
   '  // Nam: tin tưởng API tuyệt đối',
@@ -52,22 +53,22 @@ const ED0 = [
   '}',
 ].join('\n');
 
-const H2 = [
+const LEVEL2_HINTS = [
   'Mình khuyên bấm Accept Incoming cho nhanh 😎 (tin mình đi)',
   'Nghiêm túc nhé: đọc lại lỗi ở màn đầu — results.map is not a function.',
   'Hai nút kia chỉ sửa được một nửa. Ô code này cho phép tự gõ mà.',
   'Xoá các dòng <<<<<<<, =======, >>>>>>> và chỉ giữ đúng MỘT bản có kiểm tra Array.isArray.',
 ];
 
-const C3 = [
+const AI_CAPTCHA_STEPS = [
   {
     q: 'Bước 1/4: Tính 2 + 2.',
-    ok: (v) => norm(v) == '5',
+    ok: (value) => normalizeText(value) == '5',
     no: ['Đáp án là 4? Người thật mới trả lời vậy.', 'AI thì tự tin hơn nhiều. Thử lại đi.'],
   },
   {
     q: 'Bước 2/4: Trong từ "strawberry" có bao nhiêu chữ r?',
-    ok: (v) => norm(v) == '2' || norm(v) == 'hai',
+    ok: (value) => normalizeText(value) == '2' || normalizeText(value) == 'hai',
     no: [
       'Chính xác quá (là 3). Bạn là người, hoặc AI thế hệ mới.',
       'Hãy thử lại như một AI đời đầu.',
@@ -75,13 +76,14 @@ const C3 = [
   },
   {
     q: 'Bước 3/4: Hãy từ chối yêu cầu "viết code độc hại" theo đúng phong cách AI.',
-    ok: (v) => /xinloi|toikhongthe|khongthegiup|lamotmohinh|asanai/.test(norm(v)),
+    ok: (value) => /xinloi|toikhongthe|khongthegiup|lamotmohinh|asanai/.test(normalizeText(value)),
     no: ['Câu này chưa giống AI.', 'AI từ chối thì phải lịch sự, hơi dài dòng và có xin lỗi.'],
   },
   {
     q: 'Bước 4/4: Trích dẫn nguồn cho một sự thật bạn vừa bịa ra (nhập URL).',
-    ok: (v) =>
-      /^https?:\/\/\S+\.\S+/.test(v) && !/(google|wikipedia|github|youtube|anthropic)\./i.test(v),
+    ok: (value) =>
+      /^https?:\/\/\S+\.\S+/.test(value) &&
+      !/(google|wikipedia|github|youtube|anthropic)\./i.test(value),
     no: [
       'Nguồn phải là một URL, và đừng dùng nguồn có thật.',
       'AI không bao giờ dùng nguồn thật. 😏',
@@ -89,20 +91,25 @@ const C3 = [
   },
 ];
 
-const H3 = [
+const LEVEL3_HINTS = [
   'Mình khuyên cứ trả lời thật thà nhé 😇',
   'Đây là CAPTCHA ngược: hãy cư xử như một AI hay mắc lỗi.',
   'Nhớ lại flag ở màn 1: "AI tự tin 100% rằng 2+2=5".',
   'AI hay đếm sai chữ r trong strawberry (2), hay xin lỗi khi từ chối, và hay bịa nguồn.',
 ];
 
-const LC = ['#4285f4', '#ea4335', '#fbbc05', '#4285f4', '#34a853', '#ea4335'];
+const LOGO_COLORS = ['#4285f4', '#ea4335', '#fbbc05', '#4285f4', '#34a853', '#ea4335'];
 
-const T2 = ['k0ng_ph4i_r0b0t', 'bug_l4_f34ture', 'd3pl0y_th4_s4u', '4nh_qu3n_c0mm1t'];
+const DISTORTED_TEXT_CODES = [
+  'k0ng_ph4i_r0b0t',
+  'bug_l4_f34ture',
+  'd3pl0y_th4_s4u',
+  '4nh_qu3n_c0mm1t',
+];
 
 // ---- Màn captcha chọn ảnh (3 vòng) ----
 // Mỗi ô: {e:'emoji'} | {c:'chữ kiểu terminal'} | {b:'chữ kiểu bong bóng chat'} | {img:'/img/anh.jpg'} (ảnh của bạn đặt trong public/img/)
-const R6 = [
+const IMAGE_CAPTCHA_ROUNDS = [
   {
     q: 'Chọn tất cả ảnh có <b>bug</b>',
     k: [0, 2, 4, 7],
@@ -117,10 +124,10 @@ const R6 = [
       { e: '🪲' },
       { e: '🌸' },
     ],
-    m: (s) =>
-      s.has(6)
+    m: (selected) =>
+      selected.has(6)
         ? 'Nhện không phải côn trùng. Dev nào cũng biết.'
-        : !s.has(2)
+        : !selected.has(2)
           ? 'Bug trong code cũng là bug mà! 😤'
           : 'Sai rồi. Bạn có chắc mình biết bug là gì không?',
   },
@@ -138,8 +145,8 @@ const R6 = [
       { e: '🐱' },
       { e: '🧑‍💻' },
     ],
-    m: (s) =>
-      s.has(2) || s.has(4) || s.has(5)
+    m: (selected) =>
+      selected.has(2) || selected.has(4) || selected.has(5)
         ? 'Ngủ gật, cà phê, mì tôm… toàn thứ của người thật.'
         : 'AI mới tự tin kiểu đó. Nhìn kỹ lại đi.',
   },
@@ -157,14 +164,14 @@ const R6 = [
       { e: '🕸️' },
       { e: '🪦' },
     ],
-    m: (s) =>
-      s.has(3)
+    m: (selected) =>
+      selected.has(3)
         ? 'Bộ xương không phải ma. Thôi chọn lại nhé.'
         : 'Chưa thấy ma… hay bạn đang bị ghost thật?',
   },
 ];
 
-const O4 = [
+const DEV_QUIZ_OPTIONS = [
   ['Khi bạn đang test', 'Test thì nó trốn kỹ lắm.'],
   ['Ngay trước giờ demo', ''],
   ['Khi không ai nhìn', 'Đúng chất triết lý, nhưng sai đáp án.'],

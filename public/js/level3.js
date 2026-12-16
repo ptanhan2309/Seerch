@@ -1,14 +1,20 @@
 /* Logic màn 3: CAPTCHA ngược và tìm kiếm Seerch 2.0 / 3.0 */
-function v3(f) {
-  const v = f.a.value.trim();
-  if (!v) return false;
-  const c = C3[S.c3];
-  if (!c.ok(v)) {
-    popup(c.no);
+
+/**
+ * Kiểm tra câu trả lời từng bước của CAPTCHA ngược ở màn 3.
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+function verifyAiCaptcha(form) {
+  const answer = form.a.value.trim();
+  if (!answer) return false;
+  const stepConfig = AI_CAPTCHA_STEPS[S.l3.step];
+  if (!stepConfig.ok(answer)) {
+    popup(stepConfig.no);
     return false;
   }
-  S.c3++;
-  if (S.c3 >= C3.length)
+  S.l3.step++;
+  if (S.l3.step >= AI_CAPTCHA_STEPS.length)
     popup(
       [
         '✅ Xác minh hoàn tất: bạn là AI.',
@@ -21,10 +27,15 @@ function v3(f) {
   return false;
 }
 
-function fin(f) {
-  const v = f.q.value.trim();
-  if (!v) return empty(f);
-  S.q = v;
+/**
+ * Xử lý tìm kiếm ở Seerch 2.0 và kích hoạt sự cố merge conflict.
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+function submitSeerch2(form) {
+  const query = form.q.value.trim();
+  if (!query) return empty(form);
+  S.query = query;
   popup(
     [
       'Đang chuyển bạn tới Google…',
@@ -36,12 +47,22 @@ function fin(f) {
   return false;
 }
 
-function fin3(f) {
-  const v = f.q.value.trim();
-  if (!v) return empty(f);
-  S.q = v;
-  S.gurl = 'https://www.google.com/search?q=' + encodeURIComponent(v);
+/**
+ * Xử lý tìm kiếm ở Seerch 3.0 và chuyển hướng sang Google Search thật.
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+function submitSeerch3(form) {
+  const query = form.q.value.trim();
+  if (!query) return empty(form);
+  S.query = query;
+  S.googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
   go('redir');
-  window.open(S.gurl, '_blank');
+  window.open(S.googleUrl, '_blank');
   return false;
 }
+
+// Alias toàn cục giữ tương thích với thuộc tính onsubmit trong template HTML
+var v3 = verifyAiCaptcha,
+  fin = submitSeerch2,
+  fin3 = submitSeerch3;

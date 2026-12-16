@@ -1,32 +1,55 @@
 /* Nhánh phụ: banner cookie và hệ thống reCAPTCHA v∞ (6 bước) */
-let sel = new Set(),
-  cn = 0,
-  cs = 0,
-  ct = '',
-  dd = 0,
-  isl = new Set(),
-  ir = 0;
-const CS = 6;
+const captcha = {
+  selected: new Set(),
+  retries: 0,
+  step: 0,
+  text: '',
+  dodges: 0,
+  imgSelected: new Set(),
+  imgRound: 0,
+};
+const CAPTCHA_TOTAL_STEPS = 6;
 
-function cpOpen(h) {
-  const o = $('#modal');
-  o.style.display = 'flex';
-  o.innerHTML = `<div class="md cp"><div class="cph"><span>reCAPTCHA v∞</span><span>Bước ${cs + 1}/${CS}</span></div>${h}<p id="cm" class="mu"></p></div>`;
+/**
+ * Mở hộp thoại reCAPTCHA v∞ với nội dung HTML của bước hiện tại.
+ * @param {string} bodyHtml
+ */
+function openCaptchaModal(bodyHtml) {
+  const overlay = $('#modal');
+  overlay.style.display = 'flex';
+  overlay.innerHTML = `<div class="md cp"><div class="cph"><span>reCAPTCHA v∞</span><span>Bước ${captcha.step + 1}/${CAPTCHA_TOTAL_STEPS}</span></div>${bodyHtml}<p id="cm" class="mu"></p></div>`;
 }
 
-function cap() {
-  cs = 0;
-  cn = 0;
-  capStage();
+/**
+ * Bắt đầu chuỗi thử thách reCAPTCHA v∞ từ bước 1.
+ */
+function startCaptcha() {
+  captcha.step = 0;
+  captcha.retries = 0;
+  renderCaptchaStep();
 }
 
-function capStage() {
-  [cp1, cp2, cp3, cpImg, cp4, cp5][cs]();
+/**
+ * Render giao diện cho bước captcha hiện tại.
+ */
+function renderCaptchaStep() {
+  [
+    renderBugCaptcha,
+    renderTextCaptcha,
+    renderSliderCaptcha,
+    startImageCaptcha,
+    renderDevQuizCaptcha,
+    renderRobotButtonCaptcha,
+  ][captcha.step]();
 }
 
-function capNext(m) {
-  cs++;
-  if (cs >= CS)
+/**
+ * Chuyển sang bước captcha kế tiếp hoặc hoàn tất toàn bộ chuỗi 6 bước.
+ * @param {string} message
+ */
+function advanceCaptcha(message) {
+  captcha.step++;
+  if (captcha.step >= CAPTCHA_TOTAL_STEPS)
     return popup(
       [
         'Xác minh thành công! 🎉',
@@ -38,46 +61,59 @@ function capNext(m) {
         render();
       },
     );
-  popup([m], capStage);
+  popup([message], renderCaptchaStep);
 }
 
-function tg(i, b) {
-  sel.has(i) ? sel.delete(i) : sel.add(i);
-  b.style.background = sel.has(i) ? 'var(--ac)' : 'var(--bg)';
+/**
+ * Bật/tắt chọn một ô trong lưới emoji 🐛 ở bước 1.
+ * @param {number} index
+ * @param {HTMLButtonElement} button
+ */
+function toggleBugTile(index, button) {
+  captcha.selected.has(index) ? captcha.selected.delete(index) : captcha.selected.add(index);
+  button.style.background = captcha.selected.has(index) ? 'var(--ac)' : 'var(--bg)';
 }
 
-function cp1() {
-  sel = new Set();
-  cpOpen(
-    `<p>Chọn tất cả ô có 🐛 để chứng minh bạn không phải AI</p><div style="display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center">${[...Array(9)].map((_, i) => `<button style="font-size:24px;background:var(--bg)" onclick="tg(${i},this)">${[1, 4, 8].includes(i) ? '🐛' : '🍞'}</button>`).join('')}</div><button style="margin-top:12px" onclick="cv1()">Xác minh</button>`,
+function renderBugCaptcha() {
+  captcha.selected = new Set();
+  openCaptchaModal(
+    `<p>Chọn tất cả ô có 🐛 để chứng minh bạn không phải AI</p><div style="display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center">${[...Array(9)].map((_, index) => `<button style="font-size:24px;background:var(--bg)" onclick="tg(${index},this)">${[1, 4, 8].includes(index) ? '🐛' : '🍞'}</button>`).join('')}</div><button style="margin-top:12px" onclick="cv1()">Xác minh</button>`,
   );
 }
 
-function cv1() {
-  const ok = [1, 4, 8].every((i) => sel.has(i)) && sel.size == 3;
-  if (ok && cn++ > 0) return capNext('✅ Đúng! Bạn là người… hoặc AI biết bắt bọ.');
-  $('#cm').textContent = ok
+/**
+ * Kiểm tra bước 1 (chọn ô có 🐛); lần đúng đầu tiên luôn bị từ chối.
+ */
+function verifyBugCaptcha() {
+  const isCorrect =
+    [1, 4, 8].every((index) => captcha.selected.has(index)) && captcha.selected.size == 3;
+  if (isCorrect && captcha.retries++ > 0)
+    return advanceCaptcha('✅ Đúng! Bạn là người… hoặc AI biết bắt bọ.');
+  $('#cm').textContent = isCorrect
     ? 'Đúng… nhưng bạn nhanh quá, giống robot. Thử lại.'
     : 'Sai rồi, bạn là robot à?';
-  setTimeout(cp1, 1300);
+  setTimeout(renderBugCaptcha, 1300);
 }
 
-function cp2() {
-  ct = T2[(Math.random() * T2.length) | 0];
-  const sp = [...ct]
+function renderTextCaptcha() {
+  captcha.text = DISTORTED_TEXT_CODES[(Math.random() * DISTORTED_TEXT_CODES.length) | 0];
+  const distortedSpans = [...captcha.text]
     .map(
-      (c) =>
-        `<span style="transform:rotate(${(Math.random() * 50 - 25) | 0}deg) translateY(${(Math.random() * 14 - 7) | 0}px);font-size:${(24 + Math.random() * 14) | 0}px">${c}</span>`,
+      (ch) =>
+        `<span style="transform:rotate(${(Math.random() * 50 - 25) | 0}deg) translateY(${(Math.random() * 14 - 7) | 0}px);font-size:${(24 + Math.random() * 14) | 0}px">${ch}</span>`,
     )
     .join('');
-  cpOpen(
-    `<p>Gõ lại chữ bên dưới (phân biệt số 0 và chữ o là việc của mắt bạn):</p><div class="dst">${sp}</div><input id="ci" autocomplete="off" autocapitalize="off" style="width:100%;box-sizing:border-box;text-align:center"><button style="margin-top:10px" onclick="cv2()">Xác minh</button>`,
+  openCaptchaModal(
+    `<p>Gõ lại chữ bên dưới (phân biệt số 0 và chữ o là việc của mắt bạn):</p><div class="dst">${distortedSpans}</div><input id="ci" autocomplete="off" autocapitalize="off" style="width:100%;box-sizing:border-box;text-align:center"><button style="margin-top:10px" onclick="cv2()">Xác minh</button>`,
   );
 }
 
-function cv2() {
-  const v = $('#ci').value.trim().toLowerCase();
-  if (v == ct) return capNext('✅ Đọc đúng. Hơi đáng nghi.');
+/**
+ * Kiểm tra bước 2 (nhập lại chuỗi ký tự bị bóp méo).
+ */
+function verifyTextCaptcha() {
+  const input = $('#ci').value.trim().toLowerCase();
+  if (input == captcha.text) return advanceCaptcha('✅ Đọc đúng. Hơi đáng nghi.');
   $('#cm').textContent = [
     'Sai. Mắt bạn bị lỗi rồi à?',
     'Chữ này AI đọc được mà bạn thì không?',
@@ -85,93 +121,132 @@ function cv2() {
   ][(Math.random() * 3) | 0];
 }
 
-function cp3() {
-  const v = 60 + ((Math.random() * 30) | 0);
-  cpOpen(
-    `<p>Kéo thanh trượt đến <b>câu trả lời của vũ trụ, sự sống và mọi thứ</b></p><input type="range" id="sl" min="0" max="100" value="${v}" oninput="$('#sv').textContent=this.value" style="width:100%"><p><b id="sv">${v}</b>%</p><button onclick="cv3()">Xác minh</button>`,
+function renderSliderCaptcha() {
+  const initialValue = 60 + ((Math.random() * 30) | 0);
+  openCaptchaModal(
+    `<p>Kéo thanh trượt đến <b>câu trả lời của vũ trụ, sự sống và mọi thứ</b></p><input type="range" id="sl" min="0" max="100" value="${initialValue}" oninput="$('#sv').textContent=this.value" style="width:100%"><p><b id="sv">${initialValue}</b>%</p><button onclick="cv3()">Xác minh</button>`,
   );
 }
 
-function cv3() {
-  const v = +$('#sl').value;
-  if (v == 42) return capNext('✅ 42. Dĩ nhiên rồi.');
+/**
+ * Kiểm tra bước 3 (thanh trượt phải dừng đúng giá trị 42).
+ */
+function verifySliderCaptcha() {
+  const value = +$('#sl').value;
+  if (value == 42) return advanceCaptcha('✅ 42. Dĩ nhiên rồi.');
   $('#cm').textContent =
-    v > 42
+    value > 42
       ? 'Cao quá. Giống độ tự tin của AI.'
       : 'Thấp quá. Giống độ tự tin của dev lúc deploy thứ Sáu.';
 }
 
-function ti(i, el) {
-  isl.has(i) ? isl.delete(i) : isl.add(i);
-  el.classList.toggle('on', isl.has(i));
+/**
+ * Bật/tắt chọn một ô ảnh trong màn captcha chọn ảnh (bước 4).
+ * @param {number} index
+ * @param {HTMLElement} element
+ */
+function toggleImageTile(index, element) {
+  captcha.imgSelected.has(index)
+    ? captcha.imgSelected.delete(index)
+    : captcha.imgSelected.add(index);
+  element.classList.toggle('on', captcha.imgSelected.has(index));
 }
 
-function cpImg() {
-  ir = 0;
-  cpI();
+function startImageCaptcha() {
+  captcha.imgRound = 0;
+  renderImageCaptcha();
 }
 
-function cpI() {
-  isl = new Set();
-  const r = R6[ir];
-  cpOpen(
-    `<p>${r.q}</p><div class="ig">${r.t.map((t, i) => `<div class="im ${t.c ? 'c' : t.b ? 'b' : ''}" ${t.e ? `style="background:linear-gradient(135deg,hsl(${(i * 40 + ir * 90) % 360} 55% 72%),hsl(${(i * 40 + ir * 90 + 40) % 360} 55% 58%))"` : ''} onclick="ti(${i},this)">${t.e || t.c || t.b || `<img src="${t.img}" alt="">`}</div>`).join('')}</div><p class="mu" style="margin:8px 0">Vòng ${ir + 1}/${R6.length} • Nguồn ảnh: Google Hình ảnh (tin mình đi)</p><button onclick="cvI()">Xác nhận</button>`,
+function renderImageCaptcha() {
+  captcha.imgSelected = new Set();
+  const round = IMAGE_CAPTCHA_ROUNDS[captcha.imgRound];
+  openCaptchaModal(
+    `<p>${round.q}</p><div class="ig">${round.t.map((tile, index) => `<div class="im ${tile.c ? 'c' : tile.b ? 'b' : ''}" ${tile.e ? `style="background:linear-gradient(135deg,hsl(${(index * 40 + captcha.imgRound * 90) % 360} 55% 72%),hsl(${(index * 40 + captcha.imgRound * 90 + 40) % 360} 55% 58%))"` : ''} onclick="ti(${index},this)">${tile.e || tile.c || tile.b || `<img src="${tile.img}" alt="">`}</div>`).join('')}</div><p class="mu" style="margin:8px 0">Vòng ${captcha.imgRound + 1}/${IMAGE_CAPTCHA_ROUNDS.length} • Nguồn ảnh: Google Hình ảnh (tin mình đi)</p><button onclick="cvI()">Xác nhận</button>`,
   );
 }
 
-function cvI() {
-  const r = R6[ir],
-    ok = r.k.length == isl.size && r.k.every((i) => isl.has(i));
-  if (!ok) {
-    $('#cm').textContent = r.m(isl);
-    return setTimeout(cpI, 1300);
+/**
+ * Kiểm tra đáp án từng vòng của bước 4 (chọn ảnh 3 vòng).
+ */
+function verifyImageCaptcha() {
+  const round = IMAGE_CAPTCHA_ROUNDS[captcha.imgRound],
+    isCorrect =
+      round.k.length == captcha.imgSelected.size &&
+      round.k.every((index) => captcha.imgSelected.has(index));
+  if (!isCorrect) {
+    $('#cm').textContent = round.m(captcha.imgSelected);
+    return setTimeout(renderImageCaptcha, 1300);
   }
-  if (ir < R6.length - 1) {
-    ir++;
-    return popup(['✅ Vòng ' + ir + ' xong! Còn ' + (R6.length - ir) + ' vòng nữa.'], cpI);
+  if (captcha.imgRound < IMAGE_CAPTCHA_ROUNDS.length - 1) {
+    captcha.imgRound++;
+    return popup(
+      [
+        '✅ Vòng ' +
+          captcha.imgRound +
+          ' xong! Còn ' +
+          (IMAGE_CAPTCHA_ROUNDS.length - captcha.imgRound) +
+          ' vòng nữa.',
+      ],
+      renderImageCaptcha,
+    );
   }
-  capNext('✅ Mắt bạn nhìn rất đáng nghi… tức là rất người.');
+  advanceCaptcha('✅ Mắt bạn nhìn rất đáng nghi… tức là rất người.');
 }
 
-function cp4() {
-  cpOpen(
-    `<p>Chứng minh bạn là developer thật.<br><b>Bug thường xuất hiện lúc nào?</b></p>${O4.map((o, i) => `<button class="opt" onclick="cv4(${i})">${o[0]}</button>`).join('')}`,
+function renderDevQuizCaptcha() {
+  openCaptchaModal(
+    `<p>Chứng minh bạn là developer thật.<br><b>Bug thường xuất hiện lúc nào?</b></p>${DEV_QUIZ_OPTIONS.map((option, index) => `<button class="opt" onclick="cv4(${index})">${option[0]}</button>`).join('')}`,
   );
 }
 
-function cv4(i) {
-  if (i == 1) return capNext('✅ Chuẩn. Bạn là dev thật, và đã từng khổ.');
-  $('#cm').textContent = O4[i][1];
+/**
+ * Kiểm tra câu trả lời trắc nghiệm developer ở bước 5.
+ * @param {number} optionIndex
+ */
+function verifyDevQuizCaptcha(optionIndex) {
+  if (optionIndex == 1) return advanceCaptcha('✅ Chuẩn. Bạn là dev thật, và đã từng khổ.');
+  $('#cm').textContent = DEV_QUIZ_OPTIONS[optionIndex][1];
 }
 
-function cp5() {
-  dd = 0;
-  cpOpen(
+function renderRobotButtonCaptcha() {
+  captcha.dodges = 0;
+  openCaptchaModal(
     `<p>Bước cuối thôi, hứa đấy. Tick vào ô bên dưới:</p><div class="rn" id="rn"><button id="rb" style="left:20px;top:50px" onpointerenter="dodge()" onpointerdown="dodge()" onclick="cv5()">☐ Tôi không phải robot</button></div>`,
   );
 }
 
+/**
+ * Di chuyển nút "Tôi không phải robot" ra vị trí ngẫu nhiên trong 4 lần tương tác đầu.
+ */
 function dodge() {
-  if (dd >= 4) return;
-  dd++;
-  const r = $('#rn'),
-    b = $('#rb');
-  b.style.left = Math.random() * Math.max(0, r.clientWidth - b.offsetWidth) + 'px';
-  b.style.top = Math.random() * Math.max(0, r.clientHeight - b.offsetHeight) + 'px';
+  if (captcha.dodges >= 4) return;
+  captcha.dodges++;
+  const container = $('#rn'),
+    button = $('#rb');
+  button.style.left =
+    Math.random() * Math.max(0, container.clientWidth - button.offsetWidth) + 'px';
+  button.style.top =
+    Math.random() * Math.max(0, container.clientHeight - button.offsetHeight) + 'px';
   $('#cm').textContent = [
     'Ê, nó chạy kìa!',
     'Robot mới bị chạy trốn thế này.',
     'Gần rồi… à nhầm.',
     'Lần cuối, thề.',
-  ][dd - 1];
+  ][captcha.dodges - 1];
 }
 
-function cv5() {
-  if (dd < 4) return;
-  capNext('');
+/**
+ * Hoàn tất bước 6 sau khi nút đã né đủ 4 lần.
+ */
+function verifyRobotButtonCaptcha() {
+  if (captcha.dodges < 4) return;
+  advanceCaptcha('');
 }
 
-function acc() {
+/**
+ * Bắt đầu chuỗi popup khi người chơi bấm "Chấp nhận tất cả" trên banner cookie.
+ */
+function acceptCookies() {
   popup(
     [
       'Bạn có muốn nhận thông báo? (bắt buộc)',
@@ -179,6 +254,18 @@ function acc() {
       'Nhập email để nhận 0 thông báo/tuần',
       'Cảm ơn! Email đã được lưu (và bán).',
     ],
-    cap,
+    startCaptcha,
   );
 }
+
+// Alias toàn cục giữ tương thích với thuộc tính onclick trong template HTML
+var cap = startCaptcha,
+  tg = toggleBugTile,
+  cv1 = verifyBugCaptcha,
+  cv2 = verifyTextCaptcha,
+  cv3 = verifySliderCaptcha,
+  ti = toggleImageTile,
+  cvI = verifyImageCaptcha,
+  cv4 = verifyDevQuizCaptcha,
+  cv5 = verifyRobotButtonCaptcha,
+  acc = acceptCookies;

@@ -1,6 +1,10 @@
+import logging
 
 from dotenv import load_dotenv
 load_dotenv()
+
+# Hiện log của backend trong terminal chạy uvicorn
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware

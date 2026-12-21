@@ -1,6 +1,8 @@
-
 import os
 import time
+
+# Mỗi lần gọi Gemini tối đa 12 giây: 2 key = 24 giây < 30 giây của frontend
+GEMINI_TIMEOUT_MS = 12_000
 import json
 import logging
 
@@ -29,7 +31,8 @@ if not primary_api_key:
     raise ValueError("Thiếu GEMINI_API_KEY trong file .env")
 
 primary_client = genai.Client(
-    api_key=primary_api_key
+    api_key=primary_api_key,
+    http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS)
 )
 
 
@@ -37,7 +40,10 @@ primary_client = genai.Client(
 fallback_api_key = os.getenv("GEMINI_FALLBACK_API_KEY")
 
 fallback_client = (
-    genai.Client(api_key=fallback_api_key)
+    genai.Client(
+        api_key=fallback_api_key,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS)
+    )
     if fallback_api_key
     else None
 )
@@ -152,148 +158,149 @@ Hãy phân loại và phản hồi theo đúng JSON đã quy định.
     # Thử lần lượt API key chính và dự phòng
     for key_name, current_client, model_name in TARGETS:
 
-        for attempt in range(2):
+        start = time.monotonic()
 
-            try:
-                logger.info(
-                    "Đang gọi %s | Model: %s | Lần thử %s/2",
-                    key_name,
-                    model_name,
-                    attempt + 1
+        try:
+            logger.info(
+                "Đang gọi %s | Model: %s",
+                key_name,
+                model_name
+            )
+
+            # Gọi Gemini
+            resp = current_client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=GENERATION_CONFIG
+            )
+
+            logger.info("%s phản hồi sau %.1fs", key_name, time.monotonic() - start)
+
+            # Lấy nội dung phản hồi
+            raw = (resp.text or "").strip()
+
+            # Kiểm tra phản hồi rỗng
+            if not raw:
+
+                logger.warning(
+                    "%s trả về nội dung rỗng.",
+                    key_name
                 )
 
-                # Gọi Gemini
-                resp = current_client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=GENERATION_CONFIG
-                )
+                candidates = resp.candidates or []
 
-                # Lấy nội dung phản hồi
-                raw = (resp.text or "").strip()
-
-                # Kiểm tra phản hồi rỗng
-                if not raw:
-
+                for i, candidate in enumerate(candidates):
                     logger.warning(
-                        "%s trả về nội dung rỗng.",
-                        key_name
+                        "Candidate %s - Finish reason: %s",
+                        i,
+                        candidate.finish_reason
                     )
 
-                    candidates = resp.candidates or []
-
-                    for i, candidate in enumerate(candidates):
-                        logger.warning(
-                            "Candidate %s - Finish reason: %s",
-                            i,
-                            candidate.finish_reason
-                        )
-
-                        logger.warning(
-                            "Candidate %s - Content: %s",
-                            i,
-                            candidate.content
-                        )
-
                     logger.warning(
-                        "Usage metadata: %s",
-                        resp.usage_metadata
+                        "Candidate %s - Content: %s",
+                        i,
+                        candidate.content
                     )
 
-                    # Không retry phản hồi rỗng, chuyển sang key tiếp theo.
-                    break
-
-                # Phân tích JSON
-                result = json.loads(raw)
-
-                # Kiểm tra kiểu dữ liệu
-                if not isinstance(result, dict):
-                    logger.warning(
-                        "%s trả về JSON không phải object.",
-                        key_name
-                    )
-                    break
-
-                # Kiểm tra type
-                if result.get("type") not in (
-                    "chat",
-                    "hint",
-                    "refusal"
-                ):
-                    logger.warning(
-                        "%s trả về type không hợp lệ.",
-                        key_name
-                    )
-                    break
-
-                # Kiểm tra reply
-                if not isinstance(result.get("reply"), str):
-                    logger.warning(
-                        "%s trả về reply không hợp lệ.",
-                        key_name
-                    )
-                    break
-
-                if not result["reply"].strip():
-                    logger.warning(
-                        "%s trả về reply rỗng.",
-                        key_name
-                    )
-                    break
-
-                # Thành công
-                logger.info(
-                    "%s thành công với model: %s",
-                    key_name,
-                    model_name
+                logger.warning(
+                    "Usage metadata: %s",
+                    resp.usage_metadata
                 )
 
-                return result
+                # Không retry phản hồi rỗng, chuyển sang key tiếp theo.
+                continue
 
-            # Lỗi JSON hoặc dữ liệu không hợp lệ
-            except (json.JSONDecodeError, TypeError, ValueError) as e:
+            # Phân tích JSON
+            result = json.loads(raw)
 
-                logger.error(
-                    "%s gặp lỗi xử lý JSON: %s",
-                    key_name,
-                    e
+            # Kiểm tra kiểu dữ liệu
+            if not isinstance(result, dict):
+                logger.warning(
+                    "%s trả về JSON không phải object.",
+                    key_name
                 )
+                continue
 
-                break
-
-            # Lỗi Server 5xx
-            except errors.ServerError as e:
-
-                logger.error(
-                    "%s gặp lỗi Server: %s",
-                    key_name,
-                    e
+            # Kiểm tra type
+            if result.get("type") not in (
+                "chat",
+                "hint",
+                "refusal"
+            ):
+                logger.warning(
+                    "%s trả về type không hợp lệ.",
+                    key_name
                 )
+                continue
 
-                if attempt < 1:
-                    time.sleep(1)
-
-            # Lỗi Client 4xx
-            except errors.ClientError as e:
-
-                logger.error(
-                    "%s gặp lỗi Client: %s",
-                    key_name,
-                    e
+            # Kiểm tra reply
+            if not isinstance(result.get("reply"), str):
+                logger.warning(
+                    "%s trả về reply không hợp lệ.",
+                    key_name
                 )
+                continue
 
-                break
-
-            # Lỗi không xác định
-            except Exception as e:
-
-                logger.exception(
-                    "%s gặp lỗi không xác định: %s",
-                    key_name,
-                    e
+            if not result["reply"].strip():
+                logger.warning(
+                    "%s trả về reply rỗng.",
+                    key_name
                 )
+                continue
 
-                break
+            # Thành công
+            logger.info(
+                "%s thành công với model: %s",
+                key_name,
+                model_name
+            )
+
+            return result
+
+        # Lỗi JSON hoặc dữ liệu không hợp lệ
+        except (json.JSONDecodeError, TypeError, ValueError) as e:
+
+            logger.error(
+                "%s gặp lỗi xử lý JSON: %s",
+                key_name,
+                e
+            )
+
+            continue
+
+        # Lỗi Server 5xx
+        except errors.ServerError as e:
+
+            logger.error(
+                "%s gặp lỗi Server: %s",
+                key_name,
+                e
+            )
+
+            continue
+
+        # Lỗi Client 4xx
+        except errors.ClientError as e:
+
+            logger.error(
+                "%s gặp lỗi Client: %s",
+                key_name,
+                e
+            )
+
+            continue
+
+        # Lỗi không xác định
+        except Exception as e:
+
+            logger.exception(
+                "%s lỗi sau %.1fs: %r",
+                key_name,
+                time.monotonic() - start,
+                e
+            )
+
+            continue
 
     # ==========================================
     # 6. ALL API KEYS FAILED
